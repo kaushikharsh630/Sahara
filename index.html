@@ -1,0 +1,948 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SAHARA Parent Care</title>
+<meta name="description" content="SAHARA sends a verified local Sahayak to help your parents with hospital visits, tests, medicines and check-ins, and keeps you updated on WhatsApp. Starting in Kanpur.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Hanken+Grotesk:wght@400;500;600;700&family=Tiro+Devanagari+Hindi&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one red thread runs between "you" and "your parents"; the page flips between day (paper), night (ink) and marigold as you scroll. */
+:root{
+  --ink:#252B4D;
+  --ink-2:#30375F;
+  --paper:#EEEFF3;
+  --marigold:#EDB948;
+  --vermilion:#D9634A;
+  --mist:#6E7290;
+  --leaf:#1F8A5B;
+  --display:"Bricolage Grotesque", "Arial Narrow", system-ui, sans-serif;
+  --body:"Hanken Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --deva:"Tiro Devanagari Hindi", "Noto Serif Devanagari", serif;
+  --ease:cubic-bezier(.2,.75,.15,1);
+  color-scheme:light;
+}
+/* Tone palettes. In morph mode only <body> carries a tone, so the whole screen flips together. */
+body[data-tone="paper"], html:not(.morph) [data-zone="paper"]{--bg:var(--paper);--fg:var(--ink);--muted:var(--mist);--accent:var(--vermilion);--line:rgba(20,24,56,.12);--card:#F8F8FA;--btn:var(--ink);--btn-fg:#fff}
+body[data-tone="night"], html:not(.morph) [data-zone="night"]{--bg:var(--ink);--fg:#E4E2DC;--muted:#B3B6CF;--accent:var(--marigold);--line:rgba(255,255,255,.14);--card:var(--ink-2);--btn:var(--marigold);--btn-fg:var(--ink)}
+body[data-tone="marigold"], html:not(.morph) [data-zone="marigold"]{--bg:var(--marigold);--fg:var(--ink);--muted:#5d4a12;--accent:var(--ink);--line:rgba(20,24,56,.22);--card:#fff4d6;--btn:var(--ink);--btn-fg:#fff}
+body[data-tone="vermilion"], html:not(.morph) [data-zone="vermilion"]{--bg:var(--vermilion);--fg:#fff;--muted:#ffd9cc;--accent:var(--marigold);--line:rgba(255,255,255,.25);--card:#c93d22;--btn:#fff;--btn-fg:var(--vermilion)}
+
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--body);font-size:18px;line-height:1.55;transition:background-color .8s var(--ease), color .8s var(--ease);overflow-x:hidden}
+section,footer{background:var(--bg);color:var(--fg)}
+html.morph section, html.morph footer{background:transparent;color:inherit}
+h1,h2,h3{font-family:var(--display);line-height:1.02;letter-spacing:-.02em;margin:0;text-wrap:balance;font-weight:700}
+h2{font-size:clamp(2.2rem,5.4vw,4.4rem)}
+h3{font-size:1.35rem;letter-spacing:-.01em}
+p{margin:0}
+a{color:inherit}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:6px}
+.wrap{width:min(1200px,100% - 40px);margin-inline:auto}
+.eyebrow{font-weight:600;font-size:.8rem;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.lede{font-size:clamp(1.05rem,1.6vw,1.28rem);max-width:60ch;color:var(--muted)}
+.tag{display:inline-flex;align-items:center;gap:.5rem;padding:.38rem .8rem;border:1px solid var(--line);border-radius:99px;font-size:.85rem;font-weight:600}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 0 var(--accent);animation:ping 2s infinite}
+@keyframes ping{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 70%,transparent)}80%,100%{box-shadow:0 0 0 10px transparent}}
+.btn{display:inline-flex;align-items:center;gap:.6rem;padding:.95rem 1.4rem;border-radius:14px;border:0;background:var(--btn);color:var(--btn-fg);font-weight:700;text-decoration:none;cursor:pointer;transition:transform .35s var(--ease), box-shadow .35s var(--ease), background-color .8s var(--ease), color .8s var(--ease)}
+.btn:hover{transform:translateY(-2px);box-shadow:0 10px 24px -10px rgba(0,0,0,.45)}
+.btn.ghost{background:transparent;color:var(--fg);border:1.5px solid var(--fg)}
+.btn svg{transition:transform .35s var(--ease)}
+.btn:hover svg{transform:translateX(4px)}
+
+/* Reveal: only elements that start below the fold are pre-hidden, by script. */
+.pre{opacity:0;transform:translateY(36px)}
+.rv{transition:opacity .9s var(--ease), transform .9s var(--ease)}
+.rv.in{opacity:1;transform:none}
+
+/* NAV */
+.nav{position:fixed;inset:0 0 auto 0;z-index:50;transition:background-color .8s var(--ease), color .8s var(--ease), box-shadow .4s}
+.nav .wrap{display:flex;align-items:center;justify-content:space-between;height:72px}
+.nav.scrolled{background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);box-shadow:0 1px 0 var(--line)}
+.logo{display:flex;align-items:center;gap:.6rem;text-decoration:none;font-family:var(--display);font-weight:800;font-size:1.4rem;letter-spacing:.04em}
+.logo small{font-family:var(--deva);font-weight:400;font-size:1rem;letter-spacing:0;color:var(--muted);transform:translateY(2px)}
+.logo svg{width:34px;height:20px}
+.nav ul{display:flex;gap:1.6rem;list-style:none;margin:0;padding:0;font-weight:600;font-size:.95rem}
+.nav ul a{text-decoration:none;position:relative}
+.nav ul a::after{content:"";position:absolute;left:0;right:0;bottom:-4px;height:2px;background:var(--accent);transform:scaleX(0);transform-origin:left;transition:transform .35s var(--ease)}
+.nav ul a:hover::after{transform:scaleX(1)}
+.nav .btn{padding:.6rem 1rem;font-size:.9rem;border-radius:11px}
+@media (max-width:860px){.nav ul{display:none}}
+
+/* HERO */
+.hero{padding:130px 0 70px}
+.hero .wrap{display:grid;grid-template-columns:1.15fr .85fr;gap:56px;align-items:center}
+.hero h1{font-size:clamp(2.9rem,7vw,6.2rem);font-weight:800;letter-spacing:-.035em;margin:22px 0 26px}
+.hero h1 .w{display:inline-block;overflow:hidden;vertical-align:bottom;padding-bottom:.06em}
+.hero h1 .w>span{display:inline-block;transform:translateY(105%);animation:rise 1s var(--ease) forwards}
+@keyframes rise{to{transform:none}}
+.hero h1 em{font-style:normal;color:var(--accent);position:relative}
+.hero h1 em svg{position:absolute;left:-2%;bottom:-.08em;width:104%;height:.3em;overflow:visible}
+.hero h1 em path{stroke:var(--accent);stroke-width:5;fill:none;stroke-linecap:round;stroke-dasharray:420;stroke-dashoffset:420;animation:draw 1.2s 1.1s var(--ease) forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.hero .lede{color:var(--fg);opacity:.8}
+.cta-row{display:flex;flex-wrap:wrap;gap:14px;margin-top:34px}
+.distance{background:var(--card);border-radius:28px;padding:26px;box-shadow:0 30px 60px -35px rgba(20,24,56,.45);position:relative;overflow:hidden}
+.distance .q{font-weight:700;font-size:.95rem;margin-bottom:12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1.5px solid var(--line);background:transparent;border-radius:99px;padding:.42rem .85rem;font-size:.88rem;font-weight:600;cursor:pointer;transition:all .3s var(--ease)}
+.chip:hover{border-color:var(--fg)}
+.chip[aria-pressed="true"]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.arcbox{position:relative;margin:18px -6px 4px}
+.arcbox svg{width:100%;height:auto;display:block}
+.km{font-family:var(--display);font-weight:800;font-size:clamp(3rem,6vw,4.6rem);letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}
+.km small{font-size:.35em;letter-spacing:0;color:var(--mist);font-weight:600;margin-left:.3em}
+.distance p.cap{color:var(--mist);font-size:.95rem;margin-top:6px}
+.distance p.cap b{color:var(--vermilion)}
+@media (max-width:920px){.hero .wrap{grid-template-columns:1fr}.hero{padding-top:110px}}
+
+/* MARQUEE */
+.marquee{padding:26px 0;border-block:1px solid var(--line);overflow:hidden;white-space:nowrap}
+.marquee .track{display:inline-flex;gap:3rem;animation:slide 38s linear infinite;font-family:var(--display);font-size:clamp(1.6rem,3.4vw,2.6rem);font-weight:700}
+.marquee span.o{color:transparent;-webkit-text-stroke:1.4px var(--fg)}
+.marquee i{font-style:normal;color:var(--accent)}
+@keyframes slide{to{transform:translateX(-50%)}}
+
+/* PROBLEM */
+.sec{padding:130px 0}
+.problem h2{max-width:16ch}
+.problem .top{display:grid;grid-template-columns:1.1fr .9fr;gap:48px;align-items:end;margin-bottom:64px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line)}
+.stat{padding:34px 24px 10px 0;border-right:1px solid var(--line)}
+.stat:last-child{border-right:0}
+.stat+.stat{padding-left:24px}
+.stat .n{font-family:var(--display);font-weight:800;font-size:clamp(3rem,6vw,5.4rem);letter-spacing:-.04em;line-height:1;color:var(--accent);font-variant-numeric:tabular-nums}
+.stat .n sup{font-size:.45em;vertical-align:.8em;margin-left:.04em}
+.stat p{margin-top:14px;font-size:1rem;max-width:24ch}
+.src{margin-top:26px;font-size:.85rem;color:var(--muted);max-width:90ch}
+.insight{margin-top:90px;display:grid;grid-template-columns:auto 1fr;gap:34px;align-items:start}
+.insight .big{font-family:var(--display);font-size:clamp(1.7rem,3.4vw,2.8rem);font-weight:600;line-height:1.15;letter-spacing:-.02em;max-width:26ch}
+.insight .big mark{background:none;color:var(--accent)}
+.queue{width:120px;height:120px;border-radius:50%;border:1.5px dashed var(--line);display:grid;place-items:center;position:relative}
+.queue svg{width:64px}
+.queue .hand{transform-origin:32px 32px;animation:spin 6s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.macro{margin-top:70px;display:grid;grid-template-columns:repeat(2,1fr);gap:20px}
+.macro div{background:var(--card);border-radius:20px;padding:24px 26px;transition:background-color .8s var(--ease)}
+.macro b{font-family:var(--display);font-size:2.2rem;display:block;letter-spacing:-.03em;color:var(--fg)}
+.macro span{color:var(--muted);font-size:.95rem}
+@media (max-width:860px){.problem .top,.insight{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.stat:nth-child(2){border-right:0}.stat:nth-child(3){padding-left:0}.macro{grid-template-columns:1fr}}
+
+/* HOW */
+.how .head{display:flex;justify-content:space-between;align-items:end;gap:30px;flex-wrap:wrap;margin-bottom:70px}
+.steps{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:26px}
+.thread{position:absolute;left:0;right:0;top:34px;height:60px;pointer-events:none}
+.thread path{fill:none;stroke:var(--vermilion);stroke-width:3;stroke-linecap:round}
+.step{position:relative;padding-top:110px}
+.step .num{position:absolute;top:10px;left:0;width:52px;height:52px;border-radius:50%;background:var(--bg);border:2px solid var(--fg);display:grid;place-items:center;font-family:var(--display);font-weight:800;transition:all .5s var(--ease)}
+.step.lit .num{background:var(--vermilion);border-color:var(--vermilion);color:#fff;transform:scale(1.08)}
+.step h3{font-size:2rem;margin-bottom:10px}
+.step p{color:var(--muted);font-size:1rem}
+@media (max-width:860px){.steps{grid-template-columns:1fr 1fr;row-gap:10px}.thread{display:none}}
+@media (max-width:480px){.steps{grid-template-columns:1fr}}
+
+/* DEMO */
+.demo .grid{display:grid;grid-template-columns:.9fr 1.1fr;gap:60px;align-items:center}
+.demo h2{max-width:13ch}
+.demo .note{margin-top:14px;font-size:.92rem;font-weight:600;display:inline-flex;gap:.5rem;align-items:center;background:rgba(20,24,56,.08);padding:.4rem .8rem;border-radius:10px}
+.tabs{margin-top:36px;display:grid;gap:10px}
+.tab{display:grid;grid-template-columns:44px 1fr;gap:14px;align-items:start;text-align:left;background:transparent;border:0;padding:14px 16px;border-radius:16px;cursor:pointer;transition:background-color .35s var(--ease)}
+.tab .i{width:44px;height:44px;border-radius:12px;border:1.5px solid var(--ink);display:grid;place-items:center;font-family:var(--display);font-weight:800;transition:all .35s var(--ease)}
+.tab b{font-family:var(--display);font-size:1.25rem;display:block}
+.tab span{font-size:.95rem;opacity:.75;display:block}
+.tab:hover{background:rgba(20,24,56,.06)}
+.tab[aria-selected="true"]{background:var(--ink);color:#fff}
+.tab[aria-selected="true"] .i{background:var(--marigold);color:var(--ink);border-color:var(--marigold)}
+.demo-ctrl{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}
+.demo-ctrl .btn{padding:.7rem 1rem;font-size:.9rem}
+.stage{position:relative;display:flex;justify-content:center;gap:24px;align-items:center}
+.phone{width:340px;max-width:100%;aspect-ratio:9/18.6;background:var(--ink);border-radius:46px;padding:12px;box-shadow:0 50px 80px -40px rgba(20,24,56,.75),inset 0 0 0 2px #2c3366;position:relative;flex:none}
+.screen{position:absolute;inset:12px;border-radius:36px;background:#F3F4F7;color:var(--ink);overflow:hidden;font-size:14px;line-height:1.4;display:flex;flex-direction:column}
+.sbar{display:flex;justify-content:space-between;padding:12px 24px 4px;font-weight:700;font-size:12px}
+.notch{position:absolute;top:8px;left:50%;transform:translateX(-50%);width:96px;height:24px;background:var(--ink);border-radius:20px;z-index:3}
+.apphead{display:flex;align-items:center;justify-content:space-between;padding:10px 18px 10px}
+.apphead b{font-family:var(--display);font-size:17px;letter-spacing:.04em}
+.apphead span{font-size:11px;font-weight:700;background:var(--marigold);padding:3px 8px;border-radius:99px}
+.view{position:absolute;inset:86px 0 0 0;padding:0 16px 18px;overflow-y:auto;scrollbar-width:none;transition:opacity .45s var(--ease), transform .55s var(--ease)}
+.view::-webkit-scrollbar{display:none}
+.view.off{opacity:0;transform:translateX(30px);pointer-events:none}
+.view.gone{opacity:0;transform:translateX(-30px);pointer-events:none}
+.card{background:#fff;border-radius:18px;padding:14px;box-shadow:0 1px 0 rgba(20,24,56,.06)}
+.parent{display:flex;gap:12px;align-items:center}
+.av{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-family:var(--display);flex:none}
+.av.p{background:#FFE7A6}
+.av.s{background:#C9E8D8}
+.small{font-size:11.5px;color:#666B8C}
+.lbl{font-weight:800;font-size:12.5px;margin:16px 2px 8px;font-family:var(--display);letter-spacing:.01em}
+.svc{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:12px;border:1.5px solid #E2E4EE;background:#fff;margin-bottom:6px;cursor:pointer;width:100%;text-align:left;transition:all .25s}
+.svc b{font-weight:700;font-size:13px}
+.svc.sel{border-color:var(--ink);background:#252B4D;color:#fff}
+.svc.sel .small{color:#c8cbe4}
+.mini{display:flex;gap:6px;flex-wrap:wrap}
+.mini button{border:1.5px solid #E2E4EE;background:#fff;border-radius:10px;padding:7px 10px;font-size:12px;font-weight:700;cursor:pointer;transition:all .25s}
+.mini button.sel{background:var(--marigold);border-color:var(--marigold)}
+.notefield{width:100%;border:1.5px solid #E2E4EE;border-radius:12px;padding:10px;font-size:12.5px;resize:none;background:#fff;height:62px}
+.cta{width:100%;margin-top:14px;padding:13px;border:0;border-radius:14px;background:var(--vermilion);color:#fff;font-weight:800;font-size:14px;cursor:pointer;transition:transform .25s}
+.cta:hover{transform:translateY(-1px)}
+.radar{height:230px;position:relative;display:grid;place-items:center;margin-top:8px;border-radius:20px;background:
+ linear-gradient(#e4e6f0 1px,transparent 1px) 0 0/22px 22px, linear-gradient(90deg,#e4e6f0 1px,transparent 1px) 0 0/22px 22px, #fff}
+.radar i{position:absolute;width:40px;height:40px;border-radius:50%;border:2px solid var(--vermilion);animation:rad 2.2s var(--ease) infinite;opacity:0}
+.radar i:nth-child(2){animation-delay:.7s}.radar i:nth-child(3){animation-delay:1.4s}
+@keyframes rad{0%{transform:scale(.4);opacity:.9}100%{transform:scale(4.4);opacity:0}}
+.radar .home{width:16px;height:16px;border-radius:50%;background:var(--vermilion);box-shadow:0 0 0 5px #fff;z-index:2}
+.radar .pin{position:absolute;width:12px;height:12px;border-radius:50%;background:#B8BCD4;transition:all .5s}
+.radar .pin.hit{background:var(--leaf);transform:scale(1.6);box-shadow:0 0 0 5px rgba(31,138,91,.2)}
+.findtxt{text-align:center;font-weight:700;margin:14px 0 4px}
+.sahayak{opacity:0;transform:translateY(16px);transition:all .6s var(--ease)}
+.sahayak.show{opacity:1;transform:none}
+.badges{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.badges span{font-size:11px;font-weight:700;padding:4px 8px;border-radius:99px;background:#E7F4ED;color:#145c3d}
+.tl{position:relative;margin-top:6px}
+.tl li{list-style:none;display:grid;grid-template-columns:22px 1fr;gap:10px;padding:0 0 16px;position:relative;opacity:.35;transition:opacity .5s}
+.tl li::before{content:"";position:absolute;left:10px;top:20px;bottom:0;width:2px;background:#E2E4EE}
+.tl li:last-child::before{display:none}
+.tl li.done,.tl li.now{opacity:1}
+.tl .b{width:22px;height:22px;border-radius:50%;border:2px solid #C3C6DA;background:#fff;display:grid;place-items:center;position:relative;z-index:1;transition:all .4s}
+.tl li.done .b{background:var(--leaf);border-color:var(--leaf)}
+.tl li.done .b::after{content:"";width:7px;height:4px;border:2px solid #fff;border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
+.tl li.now .b{border-color:var(--vermilion);box-shadow:0 0 0 0 rgba(224,72,42,.5);animation:ping2 1.4s infinite}
+@keyframes ping2{80%,100%{box-shadow:0 0 0 9px rgba(224,72,42,0)}}
+.tl .t{font-size:11px;font-weight:800;color:#666B8C}
+.tl .m{font-size:12.8px}
+.thumbs{display:flex;gap:6px;margin-top:6px}
+.thumbs span{width:46px;height:56px;border-radius:8px;background:#fff;border:1px solid #E2E4EE;display:block;position:relative;overflow:hidden}
+.thumbs span::before{content:"";position:absolute;inset:8px 7px auto;height:3px;background:#C3C6DA;box-shadow:0 8px 0 #E2E4EE,0 16px 0 #E2E4EE,0 24px 0 #E2E4EE,0 32px 0 #C3C6DA}
+.live{display:flex;align-items:center;gap:8px;font-weight:800;font-size:12px;color:var(--vermilion)}
+.live::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--vermilion);animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.2}}
+.bar{height:6px;background:#E2E4EE;border-radius:99px;overflow:hidden;margin:8px 0 14px}
+.bar i{display:block;height:100%;width:0;background:var(--leaf);border-radius:99px;transition:width .6s var(--ease)}
+.wa{background:#E9E2D6;border-radius:18px;padding:10px;margin-top:4px}
+.wa .gh{display:flex;align-items:center;gap:8px;font-weight:800;font-size:12.5px;margin-bottom:8px}
+.wa .gh i{width:26px;height:26px;border-radius:50%;background:#1F8A5B;display:block}
+.bub{background:#fff;border-radius:4px 14px 14px 14px;padding:9px 11px;font-size:12.5px;max-width:92%;box-shadow:0 1px 0 rgba(0,0,0,.06);opacity:0;transform:translateY(10px);transition:all .5s var(--ease)}
+.bub.me{background:#D7F5C6;margin-left:auto;border-radius:14px 4px 14px 14px;margin-top:6px;max-width:70%}
+.bub.show{opacity:1;transform:none}
+.bub .who{font-weight:800;font-size:11px;color:#1F8A5B}
+.bub .tm{display:block;text-align:right;font-size:10px;color:#888}
+.sum{display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:12.8px;margin-top:8px}
+.sum .tot{font-weight:800;border-top:1px solid #E2E4EE;padding-top:6px}
+.stars{display:flex;gap:2px;margin-top:6px}
+.stars button{background:none;border:0;font-size:22px;line-height:1;cursor:pointer;color:#D3D5E3;padding:2px;transition:transform .2s,color .2s}
+.stars button.on{color:var(--marigold)}
+.stars button:hover{transform:scale(1.2)}
+.toast{position:absolute;left:16px;right:16px;top:84px;background:var(--ink);color:#fff;border-radius:14px;padding:11px 14px;font-size:12.5px;font-weight:600;transform:translateY(-12px);opacity:0;pointer-events:none;transition:transform .5s var(--ease),opacity .4s;z-index:5;box-shadow:0 12px 24px -12px rgba(0,0,0,.5)}
+.toast.show{transform:none;opacity:1}
+.parentcall{width:200px;flex:none;background:var(--ink);color:#fff;border-radius:26px;padding:18px;box-shadow:0 30px 60px -30px rgba(20,24,56,.7);align-self:flex-end;margin-bottom:40px}
+.parentcall .ring{width:52px;height:52px;border-radius:50%;background:var(--leaf);display:grid;place-items:center;margin-bottom:12px;animation:ring 1.6s infinite}
+@keyframes ring{0%,100%{transform:rotate(0)}10%,30%{transform:rotate(-12deg)}20%,40%{transform:rotate(12deg)}50%{transform:rotate(0)}}
+.parentcall b{font-family:var(--display);font-size:1.1rem;display:block}
+.parentcall p{font-size:.85rem;opacity:.75;margin-top:6px}
+@media (max-width:1100px){.parentcall{display:none}}
+@media (max-width:920px){.demo .grid{grid-template-columns:1fr}}
+
+/* PRICING */
+.rate{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);margin-top:56px}
+.rate div{padding:22px 18px 22px 0;border-bottom:1px solid var(--line);transition:padding .35s var(--ease), color .35s}
+.rate div:hover{padding-left:10px;color:var(--accent)}
+.rate b{display:block;font-weight:700}
+.rate span{font-family:var(--display);font-size:1.6rem;font-weight:700;font-variant-numeric:tabular-nums}
+.rate small{color:var(--muted);font-size:.85rem}
+.plans{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:70px;align-items:stretch}
+.plans.five{grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:16px}
+.plans.five .plan{padding:24px}
+.plans.five .pr{font-size:2.3rem}
+.pricing .plans+.fine{margin-top:14px}
+.plan{border:1.5px solid var(--line);border-radius:26px;padding:30px;display:flex;flex-direction:column;gap:14px;transition:transform .45s var(--ease), box-shadow .45s var(--ease)}
+.plan:hover{transform:translateY(-6px);box-shadow:0 30px 50px -30px rgba(20,24,56,.35)}
+.plan .pr{font-family:var(--display);font-size:3rem;font-weight:800;letter-spacing:-.04em;line-height:1}
+.plan .pr small{font-size:.35em;font-weight:600;letter-spacing:0;color:var(--muted)}
+.plan ul{margin:0;padding:0;list-style:none;display:grid;gap:9px;font-size:.98rem}
+.plan li{padding-left:24px;position:relative}
+.plan li::before{content:"";position:absolute;left:2px;top:.5em;width:10px;height:6px;border:2px solid var(--accent);border-top:0;border-right:0;transform:rotate(-45deg)}
+.plan.hi{background:var(--ink);color:#fff;border-color:var(--ink)}
+.plan.hi .pr small{color:#A6AACB}
+.plan.hi li::before{border-color:var(--marigold)}
+.plan .fl{align-self:flex-start;background:var(--marigold);color:var(--ink);font-weight:800;font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;padding:.3rem .6rem;border-radius:8px}
+.calc{margin-top:70px;background:var(--card);border-radius:28px;padding:34px;display:grid;grid-template-columns:1fr 1fr;gap:44px}
+.calc label{display:flex;justify-content:space-between;font-weight:700;margin-bottom:6px}
+.calc label output{font-family:var(--display);font-size:1.3rem}
+.calc .r{margin-bottom:22px}
+input[type=range]{width:100%;accent-color:var(--vermilion);height:28px}
+.bars{display:grid;gap:16px}
+.brow{display:grid;grid-template-columns:110px 1fr 90px;gap:12px;align-items:center;font-weight:600}
+.brow .tr{height:16px;border-radius:99px;background:rgba(20,24,56,.08);overflow:hidden}
+.brow .tr i{display:block;height:100%;border-radius:99px;background:#B8BCD4;transition:width .6s var(--ease), background-color .4s}
+.brow.best .tr i{background:var(--vermilion)}
+.brow .v{text-align:right;font-variant-numeric:tabular-nums;font-family:var(--display);font-weight:700}
+.verdict{margin-top:10px;font-family:var(--display);font-size:1.5rem;font-weight:700;line-height:1.2}
+.fine{font-size:.85rem;color:var(--muted);margin-top:16px}
+@media (max-width:920px){.rate{grid-template-columns:1fr 1fr}.plans,.calc{grid-template-columns:1fr}}
+
+/* TRUST */
+.trust .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);margin-top:64px;border:1px solid var(--line);border-radius:26px;overflow:hidden}
+.trust .grid div{background:var(--bg);padding:32px;transition:background-color .8s var(--ease)}
+html.morph .trust .grid div{background:var(--bg)}
+.trust .grid div:hover{background:var(--card)}
+.trust .k{font-family:var(--display);font-size:.9rem;font-weight:800;color:var(--accent);letter-spacing:.06em}
+.trust h3{margin:12px 0 10px}
+.trust p{color:var(--muted);font-size:1rem}
+.nots{margin-top:40px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.nots b{margin-right:6px}
+.nots span{border:1.5px dashed var(--line);padding:.45rem .9rem;border-radius:99px;font-size:.92rem;text-decoration:line-through;text-decoration-color:var(--accent);text-decoration-thickness:2px}
+@media (max-width:860px){.trust .grid{grid-template-columns:1fr}}
+
+/* PARENTS */
+.parents{padding:120px 0;text-align:left;overflow:hidden}
+.parents .hindi{font-family:var(--deva);font-size:clamp(4rem,13vw,11rem);line-height:1.05;margin:0}
+.parents .row{display:grid;grid-template-columns:1.2fr .8fr;gap:40px;align-items:end}
+.parents p.big{font-family:var(--display);font-size:clamp(1.5rem,2.8vw,2.3rem);font-weight:600;line-height:1.2;max-width:24ch}
+.parents ul{list-style:none;margin:0;padding:0;display:grid;gap:12px;font-size:1.05rem}
+.parents li{padding:14px 18px;border:1.5px solid var(--line);border-radius:16px}
+@media (max-width:860px){.parents .row{grid-template-columns:1fr}}
+
+/* PILOT */
+.pilot .grid{display:grid;grid-template-columns:.9fr 1.1fr;gap:60px;align-items:start}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:34px}
+.facts div{border-top:2px solid var(--fg);padding-top:12px}
+.facts b{font-family:var(--display);font-size:2rem;display:block;letter-spacing:-.03em}
+.facts span{font-size:.92rem;color:var(--muted)}
+form.join{background:var(--card);border-radius:28px;padding:34px;display:grid;gap:18px;position:relative;overflow:hidden;box-shadow:0 30px 60px -40px rgba(20,24,56,.5)}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.fld label{display:block;font-weight:700;font-size:.9rem;margin-bottom:6px}
+.fld input,.fld select{width:100%;padding:.85rem 1rem;border-radius:12px;border:1.5px solid var(--line);background:var(--bg);transition:border-color .25s}
+.fld input:focus,.fld select:focus{border-color:var(--fg);outline:none}
+.need{display:flex;flex-wrap:wrap;gap:8px}
+.need input{position:absolute;opacity:0;pointer-events:none}
+.need label{border:1.5px solid var(--line);padding:.5rem .85rem;border-radius:99px;font-size:.9rem;font-weight:600;cursor:pointer;transition:all .25s}
+.need input:checked+label{background:var(--ink);color:#fff;border-color:var(--ink)}
+.need input:focus-visible+label{outline:3px solid var(--accent);outline-offset:2px}
+.err{color:var(--vermilion);font-size:.88rem;font-weight:600;min-height:1.2em}
+.joined{position:absolute;inset:0;background:var(--ink);color:#fff;display:grid;place-content:center;text-align:center;padding:30px;clip-path:circle(0% at 50% 100%);transition:clip-path .9s var(--ease)}
+.joined.show{clip-path:circle(150% at 50% 100%)}
+.joined svg{width:76px;margin:0 auto 18px}
+.joined path{stroke:var(--marigold);stroke-width:6;fill:none;stroke-linecap:round;stroke-dasharray:120;stroke-dashoffset:120}
+.joined.show path{animation:draw .8s .5s var(--ease) forwards}
+.joined h3{font-size:2rem}
+.joined p{opacity:.8;margin-top:10px;max-width:36ch}
+@media (max-width:920px){.pilot .grid{grid-template-columns:1fr}.f2{grid-template-columns:1fr}}
+
+/* FAQ */
+.faq{padding-top:0}
+.faq .list{margin-top:40px;border-top:1px solid var(--line)}
+.faq details{border-bottom:1px solid var(--line)}
+.faq summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;gap:20px;align-items:center;padding:24px 0;font-family:var(--display);font-weight:700;font-size:clamp(1.15rem,2vw,1.5rem)}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary i{width:34px;height:34px;border-radius:50%;border:1.5px solid var(--fg);position:relative;flex:none;transition:transform .4s var(--ease), background-color .3s}
+.faq summary i::before,.faq summary i::after{content:"";position:absolute;left:50%;top:50%;width:12px;height:2px;background:currentColor;transform:translate(-50%,-50%)}
+.faq summary i::after{transform:translate(-50%,-50%) rotate(90deg)}
+.faq details[open] summary i{transform:rotate(45deg);background:var(--marigold);border-color:var(--marigold);color:var(--ink)}
+.faq .ans{overflow:hidden;transition:height .45s var(--ease)}
+.faq .ans p{padding:0 0 26px;max-width:70ch;color:var(--muted)}
+
+/* FOOTER */
+footer{padding:90px 0 40px}
+footer .big{font-family:var(--display);font-weight:800;font-size:clamp(3.6rem,14vw,12rem);letter-spacing:-.05em;line-height:.85;margin:0 0 40px}
+footer .big span{color:var(--accent)}
+footer .cols{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:30px;border-top:1px solid var(--line);padding-top:30px;font-size:.95rem}
+footer .cols b{display:block;margin-bottom:8px}
+footer .cols p{color:var(--muted)}
+footer .legal{margin-top:40px;font-size:.82rem;color:var(--muted)}
+@media (max-width:760px){footer .cols{grid-template-columns:1fr}}
+
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important;scroll-behavior:auto !important}
+  .hero h1 .w>span{transform:none}
+  .pre{opacity:1;transform:none}
+}
+</style>
+</head>
+<body data-tone="paper">
+
+<nav class="nav" id="nav">
+  <div class="wrap">
+    <a class="logo" href="#top" aria-label="SAHARA home">
+      <svg viewBox="0 0 34 20" aria-hidden="true"><circle cx="4" cy="16" r="3.2" fill="currentColor"/><circle cx="30" cy="16" r="3.2" style="fill:var(--accent)"/><path d="M4 16 Q17 -6 30 16" fill="none" style="stroke:var(--accent)" stroke-width="2.2" stroke-linecap="round"/></svg>
+      SAHARA <small>सहारा</small>
+    </a>
+    <ul>
+      <li><a href="#how">How it works</a></li>
+      <li><a href="#demo">Demo</a></li>
+      <li><a href="#pricing">Pricing</a></li>
+      <li><a href="#trust">Safety</a></li>
+      <li><a href="#faq">FAQ</a></li>
+    </ul>
+    <a class="btn" href="#pilot">Join the pilot</a>
+  </div>
+</nav>
+
+<main id="top">
+<!-- HERO -->
+<section class="hero" data-zone="paper">
+  <div class="wrap">
+    <div>
+      <span class="tag"><i class="dot"></i> Preparing a paid pilot in Kanpur</span>
+      <h1 id="headline">Someone <em>trusted<svg viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden="true"><path d="M3 14 C 70 4, 150 4, 297 12"/></svg></em> is there when you can't be.</h1>
+      <p class="lede">SAHARA connects you with a local Sahayak in your parents’ city for pre-booked, non-clinical help: hospital and doctor visits, tests, medicines, errands and check-ins. You get an update after every task.</p>
+      <div class="cta-row">
+        <a class="btn" href="#pilot">Join the Kanpur pilot <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+        <a class="btn ghost" href="#demo">Try the demo</a>
+      </div>
+    </div>
+    <div class="distance" aria-live="polite">
+      <div class="q">Where do you live?</div>
+      <div class="chips" id="cities" role="group" aria-label="Your city">
+        <button class="chip" aria-pressed="true" data-km="1526" data-city="Bengaluru">Bengaluru</button>
+        <button class="chip" aria-pressed="false" data-km="1104" data-city="Pune">Pune</button>
+        <button class="chip" aria-pressed="false" data-km="1120" data-city="Mumbai">Mumbai</button>
+        <button class="chip" aria-pressed="false" data-km="1026" data-city="Hyderabad">Hyderabad</button>
+        <button class="chip" aria-pressed="false" data-km="391" data-city="Delhi NCR">Delhi NCR</button>
+        <button class="chip" aria-pressed="false" data-km="2508" data-city="Dubai">Dubai</button>
+      </div>
+      <div class="arcbox">
+        <svg viewBox="0 60 400 135" aria-hidden="true">
+          <path id="arc" d="M30 160 Q200 10 370 160" fill="none" stroke="#D9634A" stroke-width="2.5" stroke-dasharray="6 7" stroke-linecap="round"/>
+          <circle id="traveller" r="6" fill="#D9634A"/>
+          <circle cx="30" cy="160" r="9" fill="#252B4D"/>
+          <circle cx="370" cy="160" r="9" fill="#EDB948" stroke="#252B4D" stroke-width="2"/>
+          <text id="youLbl" x="30" y="185" text-anchor="start" font-family="Hanken Grotesk, sans-serif" font-size="13" font-weight="700" fill="#252B4D">You, Bengaluru</text>
+          <text x="370" y="185" text-anchor="end" font-family="Hanken Grotesk, sans-serif" font-size="13" font-weight="700" fill="#252B4D">Papa, Kanpur</text>
+        </svg>
+      </div>
+      <div class="km"><span id="km">1,526</span><small>km away</small></div>
+      <p class="cap">A train ticket and a day off work, every time he needs you. <b>SAHARA covers the last 5 km.</b></p>
+    </div>
+  </div>
+</section>
+
+<div class="marquee" data-zone="paper" aria-hidden="true">
+  <div class="track">
+    <span>Hospital accompaniment</span><i>+</i><span class="o">Doctor visits</span><i>+</i><span>Test accompaniment</span><i>+</i><span class="o">Doorstep check-ins</span><i>+</i><span>Phone check-ins</span><i>+</i><span class="o">Medicine pickup</span><i>+</i><span>Groceries and errands</span><i>+</i><span class="o">Extended companionship</span><i>+</i>
+    <span>Hospital accompaniment</span><i>+</i><span class="o">Doctor visits</span><i>+</i><span>Test accompaniment</span><i>+</i><span class="o">Doorstep check-ins</span><i>+</i><span>Phone check-ins</span><i>+</i><span class="o">Medicine pickup</span><i>+</i><span>Groceries and errands</span><i>+</i><span class="o">Extended companionship</span><i>+</i>
+  </div>
+</div>
+
+<!-- PROBLEM -->
+<section class="sec problem" data-zone="night" id="problem">
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <p class="eyebrow">The problem</p>
+        <h2 style="margin-top:16px">Calling is easy. Being there is the hard part.</h2>
+      </div>
+      <p class="lede">You can book the appointment, pay the bill and talk to the doctor from your desk. What you cannot do from 1,500 km away is sit next to Papa in the OPD queue for three hours.</p>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="n" data-count="81.5">0<sup>%</sup></div><p>rated their worry about their parents’ wellbeing 5 out of 5 (22 of 27)</p></div>
+      <div class="stat"><div class="n" data-count="77.8">0<sup>%</sup></div><p>find distance makes helping difficult, at least sometimes (21 of 27)</p></div>
+      <div class="stat"><div class="n" data-count="51.9">0<sup>%</sup></div><p>identified hospital visits as difficult to manage (14 of 27)</p></div>
+      <div class="stat"><div class="n" data-count="92.6">0<sup>%</sup></div><p>do not use an organised app, website or service (25 of 27)</p></div>
+    </div>
+    <p class="src">Source: SAHARA Google Form survey, 2026, 27 responses. A convenience sample, not nationally representative. Our Kanpur pilot is designed to test these signals.</p>
+
+    <div class="insight">
+      <div class="queue" aria-hidden="true">
+        <svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="26" fill="none" stroke="currentColor" stroke-width="3"/><path class="hand" d="M32 32 L32 14" stroke="#EDB948" stroke-width="3.5" stroke-linecap="round"/><path d="M32 32 L44 38" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/></svg>
+      </div>
+      <p class="big">Families told us the appointment is not the problem. <mark>The problem is who goes with him.</mark> Today that is a cousin, a neighbour, or you on the next train.</p>
+    </div>
+
+    <div class="macro">
+      <div><b>149 million to 347 million</b><span>Indians aged 60 and over in 2022, and the projection for 2050. UNFPA India Ageing Report 2023</span></div>
+      <div><b>36%</b><span>of older parents in India have at least one child who has migrated away. Longitudinal Ageing Study in India, 2017 to 18</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- HOW -->
+<section class="sec how" data-zone="paper" id="how">
+  <div class="wrap">
+    <div class="head">
+      <div>
+        <p class="eyebrow">How it works</p>
+        <h2 style="margin-top:16px;max-width:14ch">Four steps. One person you get to know.</h2>
+      </div>
+      <p class="lede" style="max-width:40ch">Technology keeps you informed. The real work is done by a trained local person who shows up on time.</p>
+    </div>
+    <div class="steps" id="steps">
+      <svg class="thread" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true"><path id="threadPath" d="M26 26 C 200 60, 300 -10, 326 26 S 560 60, 626 26 S 860 -10, 926 26 S 1120 50, 1190 26"/></svg>
+      <div class="step"><span class="num">01</span><h3>Request</h3><p>You book a service on the web or WhatsApp and pick a day and a time.</p></div>
+      <div class="step"><span class="num">02</span><h3>Match</h3><p>A SAHARA coordinator assigns a local Sahayak, the same person each time where feasible.</p></div>
+      <div class="step"><span class="num">03</span><h3>Assist</h3><p>The Sahayak does the task in person: a visit, a pickup, an errand or a check-in.</p></div>
+      <div class="step"><span class="num">04</span><h3>Update</h3><p>You get an update when the task is done, with photos of bills or reports where relevant.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- DEMO -->
+<section class="sec demo" data-zone="marigold" id="demo">
+  <div class="wrap grid">
+    <div>
+      <p class="eyebrow">See it in action</p>
+      <h2 style="margin-top:16px">Book Papa's hospital visit in under a minute.</h2>
+      <span class="note">Interactive demo with sample data</span>
+      <div class="tabs" role="tablist" aria-label="Demo steps">
+        <button class="tab" role="tab" aria-selected="true" data-go="0"><span class="i">1</span><span><b>Request</b><span>Riya in Bengaluru books a hospital visit for her father in Kanpur.</span></span></button>
+        <button class="tab" role="tab" aria-selected="false" data-go="1"><span class="i">2</span><span><b>Match</b><span>The coordinator assigns Sunil, the Sahayak who has visited Papa before.</span></span></button>
+        <button class="tab" role="tab" aria-selected="false" data-go="2"><span class="i">3</span><span><b>Assist</b><span>Riya follows the visit live, from home pickup to drop back.</span></span></button>
+        <button class="tab" role="tab" aria-selected="false" data-go="3"><span class="i">4</span><span><b>Update</b><span>A visit note, reports and bills land in the family WhatsApp group.</span></span></button>
+      </div>
+      <div class="demo-ctrl">
+        <button class="btn" id="dNext">Next step</button>
+        <button class="btn ghost" id="dRestart">Restart demo</button>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="phone" aria-label="SAHARA app demo">
+        <div class="notch"></div>
+        <div class="screen">
+          <div class="sbar"><span>9:41</span><span>5G</span></div>
+          <div class="apphead"><b>SAHARA</b><span id="phoneTag">New request</span></div>
+
+          <!-- 0 REQUEST -->
+          <div class="view" data-v="0">
+            <div class="card parent">
+              <div class="av p">RS</div>
+              <div><b>Papa, Ramesh Sharma</b><div class="small">Swaroop Nagar, Kanpur. Prefers Hindi, hears better on the right side.</div></div>
+            </div>
+            <div class="lbl">What does he need?</div>
+            <div id="svcList">
+              <button class="svc sel" data-p="749" data-n="Hospital accompaniment"><span><b>Hospital accompaniment</b><div class="small">Up to 4 hours, brings him home</div></span><b>₹749</b></button>
+              <button class="svc" data-p="599" data-n="Test accompaniment"><span><b>Test accompaniment</b><div class="small">Lab or scan, up to 3 hours</div></span><b>₹599</b></button>
+              <button class="svc" data-p="349" data-n="Doorstep check-in"><span><b>Doorstep check-in</b><div class="small">30 to 45 minutes at home</div></span><b>₹349</b></button>
+              <button class="svc" data-p="299" data-n="Medicine pickup"><span><b>Medicine pickup</b><div class="small">From his usual chemist</div></span><b>₹299</b></button>
+            </div>
+            <div class="lbl">When?</div>
+            <div class="mini" id="dayList"></div>
+            <div class="mini" id="timeList" style="margin-top:6px">
+              <button class="sel">9:00 AM</button><button>11:30 AM</button><button>4:00 PM</button>
+            </div>
+            <div class="lbl">Anything Sunil should know?</div>
+            <label class="sr" for="dNote" style="position:absolute;left:-9999px">Note for the Sahayak</label>
+            <textarea id="dNote" class="notefield">Follow-up at the cardiology OPD. Carry the blue file with old reports.</textarea>
+            <button class="cta" id="sendReq">Send request, ₹749</button>
+          </div>
+
+          <!-- 1 MATCH -->
+          <div class="view off" data-v="1">
+            <div class="radar" id="radar">
+              <i></i><i></i><i></i>
+              <span class="pin" style="left:22%;top:28%"></span>
+              <span class="pin" style="left:70%;top:20%"></span>
+              <span class="pin" id="hitPin" style="left:62%;top:64%"></span>
+              <span class="pin" style="left:18%;top:72%"></span>
+              <span class="home"></span>
+            </div>
+            <p class="findtxt" id="findTxt">Finding a Sahayak near Swaroop Nagar...</p>
+            <div class="card sahayak" id="sahayak">
+              <div class="parent">
+                <div class="av s">SV</div>
+                <div><b>Sunil Verma</b><div class="small">Sahayak, lives 2 km away. Has visited Papa 3 times.</div></div>
+              </div>
+              <div class="badges"><span>ID checked</span><span>References checked</span><span>Police verified</span><span>Trained</span></div>
+              <p class="small" style="margin-top:10px">Sunil will call Papa this evening to confirm the plan in Hindi.</p>
+              <button class="cta" id="confirmS">Confirm Sunil</button>
+            </div>
+          </div>
+
+          <!-- 2 ASSIST -->
+          <div class="view off" data-v="2">
+            <div class="card">
+              <div style="display:flex;justify-content:space-between;align-items:center"><span class="live">Live visit</span><span class="small" id="visitDate"></span></div>
+              <div class="bar"><i id="prog"></i></div>
+              <ul class="tl" id="timeline" style="padding:0;margin:0">
+                <li><span class="b"></span><div><div class="t">8:15 PM, day before</div><div class="m">Sunil called Papa. Plan confirmed, pickup at 8:40.</div></div></li>
+                <li><span class="b"></span><div><div class="t">8:40 AM</div><div class="m">Reached home. Papa is ready with the blue file.</div></div></li>
+                <li><span class="b"></span><div><div class="t">9:05 AM</div><div class="m">At the hospital. OPD registration done, token 42.</div></div></li>
+                <li><span class="b"></span><div><div class="t">10:20 AM</div><div class="m">Seen by the doctor. Prescription photo added.</div><div class="thumbs"><span></span><span></span></div></div></li>
+                <li><span class="b"></span><div><div class="t">10:45 AM</div><div class="m">Medicines bought at the hospital pharmacy, ₹640. Bill added.</div></div></li>
+                <li><span class="b"></span><div><div class="t">11:30 AM</div><div class="m">Papa is home and resting. Visit closed.</div></div></li>
+              </ul>
+            </div>
+            <button class="cta" id="seeSum" style="opacity:.35;pointer-events:none">See visit summary</button>
+          </div>
+
+          <!-- 3 UPDATE -->
+          <div class="view off" data-v="3">
+            <div class="wa">
+              <div class="gh"><i></i> Sharma Family</div>
+              <div class="bub" id="b1"><div class="who">SAHARA</div>Papa's hospital visit is done. The doctor said to continue the same medicines and come back for a review in 3 months. Sunil dropped him home at 11:30. Prescription and bill are in the app.<span class="tm">11:32 AM</span></div>
+              <div class="bub me" id="b2">Thank you Sunil ji 🙏<span class="tm">11:34 AM</span></div>
+            </div>
+            <div class="card" style="margin-top:10px">
+              <b style="font-family:var(--display)">Visit summary</b>
+              <div class="sum">
+                <span id="sumSvc">Hospital accompaniment</span><span id="sumP">₹749</span>
+                <span>Medicines, at cost</span><span>₹640</span>
+                <span class="tot">Total</span><span class="tot" id="sumT">₹1,389</span>
+              </div>
+              <div class="small" style="margin-top:10px">How was Sunil today?</div>
+              <div class="stars" id="stars"></div>
+            </div>
+            <button class="cta" id="bookNext">Book the 3-month review</button>
+          </div>
+
+          <div class="toast" id="toast"></div>
+        </div>
+      </div>
+      <div class="parentcall" aria-hidden="true">
+        <div class="ring"><svg width="24" height="24" viewBox="0 0 24 24" fill="#fff"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.2.2 2.4.6 3.6.1.3 0 .7-.2 1z"/></svg></div>
+        <b>Papa's side</b>
+        <p>No app, no login. He gets a call from Sunil, in Hindi, the evening before.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PRICING -->
+<section class="sec pricing" data-zone="paper" id="pricing">
+  <div class="wrap">
+    <p class="eyebrow">Services and pricing</p>
+    <h2 style="margin-top:16px;max-width:15ch">Pay per service, or choose a monthly plan.</h2>
+    <p class="lede" style="margin-top:18px">Proposed prices, based on competitor prices, Kanpur positioning, service scope and our cost assumptions. They are not yet tested with paid bookings. Purchases, transport and parking are extra.</p>
+    <div class="rate">
+      <div><b>Phone check-in</b><span>₹199</span> <small>one call</small></div>
+      <div><b>Doorstep check-in</b><span>₹349</span> <small>30 to 45 min</small></div>
+      <div><b>Medicine pickup</b><span>₹299</span> <small>local pickup</small></div>
+      <div><b>Grocery or local errand</b><span>₹399</span> <small>up to 60 min</small></div>
+      <div><b>Test accompaniment</b><span>₹599</span> <small>up to 3 hours</small></div>
+      <div><b>Doctor visit accompaniment</b><span>₹649</span> <small>up to 3 hours</small></div>
+      <div><b>Hospital accompaniment</b><span>₹749</span> <small>up to 4 hours</small></div>
+      <div><b>Extended companionship</b><span>₹1,199</span> <small>up to 8 hours</small></div>
+    </div>
+
+    <div class="plans five">
+      <div class="plan"><h3>Essential</h3><div class="pr">₹999<small> a month</small></div><ul><li>2 check-ins</li><li>1 errand</li></ul></div>
+      <div class="plan hi"><h3>Plus</h3><div class="pr">₹1,999<small> a month</small></div><ul><li>4 check-ins</li><li>1 hospital visit</li><li>1 errand</li></ul></div>
+      <div class="plan"><h3>Complete</h3><div class="pr">₹3,999<small> a month</small></div><ul><li>4 check-ins</li><li>2 hospital visits</li><li>2 tests</li><li>2 errands</li></ul></div>
+      <div class="plan"><h3>Premium</h3><div class="pr">₹6,999<small> a month</small></div><ul><li>8 check-ins</li><li>3 hospital visits</li><li>3 tests</li><li>3 errands</li></ul></div>
+      <div class="plan"><h3>Family Care</h3><div class="pr">₹9,999<small> a month</small></div><ul><li>12 check-ins</li><li>4 hospital visits</li><li>4 tests</li><li>4 errands</li></ul></div>
+    </div>
+    <p class="fine">Each plan includes a set number of services a month. Unused services do not roll over.</p>
+
+    <div class="calc" id="calc">
+      <div>
+        <h3 style="font-size:1.8rem;margin-bottom:8px">What would a month cost you?</h3>
+        <p class="fine" style="margin:0 0 26px">Move the sliders to match a normal month for your parents.</p>
+        <div class="r"><label for="cC">Check-ins <output id="oC">4</output></label><input type="range" id="cC" min="0" max="12" value="4"></div>
+        <div class="r"><label for="cH">Hospital visits <output id="oH">1</output></label><input type="range" id="cH" min="0" max="4" value="1"></div>
+        <div class="r"><label for="cT">Tests <output id="oT">0</output></label><input type="range" id="cT" min="0" max="4" value="0"></div>
+        <div class="r"><label for="cE">Errands <output id="oE">1</output></label><input type="range" id="cE" min="0" max="4" value="1"></div>
+      </div>
+      <div>
+        <div class="bars" id="bars"></div>
+        <p class="verdict" id="verdict"></p>
+        <p class="fine">Check-ins are counted at the doorstep price of ₹349. Services beyond a plan are charged at the per-service price. Purchases, transport and parking are extra.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- TRUST -->
+<section class="sec trust" data-zone="night" id="trust">
+  <div class="wrap">
+    <p class="eyebrow">Trust and safety</p>
+    <h2 style="margin-top:16px;max-width:17ch">Trust is our product. Technology helps us keep it.</h2>
+    <p class="lede" style="margin-top:18px">These are the trust controls we propose for the Kanpur pilot.</p>
+    <div class="grid">
+      <div><span class="k">01</span><h3>Identity and references</h3><p>Every Sahayak goes through identity and reference checks before their first task.</p></div>
+      <div><span class="k">02</span><h3>Police verification</h3><p>Police verification wherever it is available, on top of our own checks.</p></div>
+      <div><span class="k">03</span><h3>Orientation and training</h3><p>Sahayaks are trained on how to help, what to note and where their task ends.</p></div>
+      <div><span class="k">04</span><h3>The same face</h3><p>We send the same Sahayak each time where feasible, so your parents deal with someone they know.</p></div>
+      <div><span class="k">05</span><h3>One coordinator</h3><p>A SAHARA coordinator is your family’s contact, schedules each task and shares the update when it is done.</p></div>
+      <div><span class="k">06</span><h3>Parents decide</h3><p>We ask for your parents’ consent before any service. If they say no, it does not happen.</p></div>
+    </div>
+    <div class="nots"><b>What we don’t do:</b><span>Diagnose</span><span>Prescribe</span><span>Provide nursing</span><span>Guarantee an emergency response</span></div>
+  </div>
+</section>
+
+<!-- PARENTS -->
+<section class="parents" data-zone="vermilion" id="parents">
+  <div class="wrap">
+    <p class="eyebrow">For your parents</p>
+    <p class="hindi" lang="hi">बस एक फ़ोन</p>
+    <div class="row">
+      <p class="big">Just one phone call. No app, no passwords, no feeling watched. Your parents talk to a person they already know.</p>
+      <ul>
+        <li>Sunil calls the evening before, in Hindi</li>
+        <li>His coordinator is one phone call away</li>
+        <li>He says no, the visit does not happen</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- PILOT -->
+<section class="sec pilot" data-zone="paper" id="pilot">
+  <div class="wrap grid">
+    <div>
+      <p class="eyebrow">Kanpur paid pilot</p>
+      <h2 style="margin-top:16px;max-width:13ch">Join the list for our Kanpur pilot.</h2>
+      <p class="lede" style="margin-top:18px">We are starting in a focused part of Kanpur, so we can prove the service works before we grow. Join the list and we will contact you when bookings open.</p>
+      <div class="facts">
+        <div><b>Kanpur first</b><span>Grow across Kanpur, then evaluate Lucknow</span></div>
+        <div><b>Two ways to pay</b><span>Per service, or a monthly plan</span></div>
+        <div><b>10-hour shifts</b><span>Six days a week, not a 24/7 service</span></div>
+        <div><b>Non-clinical</b><span>No diagnosis, nursing or emergency guarantee</span></div>
+      </div>
+    </div>
+    <form class="join" id="joinForm" novalidate>
+      <div class="f2">
+        <div class="fld"><label for="fName">Your name</label><input id="fName" autocomplete="name" placeholder="Riya Sharma"></div>
+        <div class="fld"><label for="fPhone">WhatsApp number</label><input id="fPhone" inputmode="tel" autocomplete="tel" placeholder="+91 98XXX XXXXX"></div>
+      </div>
+      <div class="f2">
+        <div class="fld"><label for="fCity">Where you live</label><input id="fCity" placeholder="Bengaluru"></div>
+        <div class="fld"><label for="fArea">Parents' area in Kanpur</label>
+          <select id="fArea"><option>Swaroop Nagar</option><option>Civil Lines</option><option>Kakadeo</option><option>Kidwai Nagar</option><option>Govind Nagar</option><option>Shyam Nagar</option><option>Kalyanpur</option><option>Somewhere else in Kanpur</option></select>
+        </div>
+      </div>
+      <div class="fld">
+        <span style="display:block;font-weight:700;font-size:.9rem;margin-bottom:8px">What would help most?</span>
+        <div class="need">
+          <input type="checkbox" id="n1" checked><label for="n1">Hospital visits</label>
+          <input type="checkbox" id="n2"><label for="n2">Regular check-ins</label>
+          <input type="checkbox" id="n3"><label for="n3">Tests and reports</label>
+          <input type="checkbox" id="n4"><label for="n4">Medicines</label>
+          <input type="checkbox" id="n5"><label for="n5">Groceries and errands</label>
+        </div>
+      </div>
+      <p class="err" id="fErr" role="alert"></p>
+      <button class="btn" type="submit" style="justify-self:start">Join the pilot list <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+      <p class="fine" style="margin:0">Preview site: this form does not send your details anywhere yet.</p>
+      <div class="joined" id="done" aria-live="polite">
+        <svg viewBox="0 0 80 80" aria-hidden="true"><path d="M18 42 L34 57 L63 24"/></svg>
+        <h3 id="doneH">You're on the list.</h3>
+        <p id="doneP">We'll message you on WhatsApp when the Kanpur pilot opens.</p>
+      </div>
+    </form>
+  </div>
+</section>
+
+<!-- FAQ -->
+<section class="sec faq" data-zone="paper" id="faq">
+  <div class="wrap">
+    <p class="eyebrow">Questions</p>
+    <h2 style="margin-top:16px">Things families ask us.</h2>
+    <div class="list">
+      <details><summary>Is SAHARA a medical service? <i></i></summary><div class="ans"><p>No. SAHARA gives non-clinical help only: going with your parents, local tasks, check-ins and updates. We do not diagnose, prescribe, provide nursing or guarantee an emergency response.</p></div></details>
+      <details><summary>Who is a Sahayak? <i></i></summary><div class="ans"><p>A local person in Kanpur who has passed identity and reference checks, police verification where available, and our orientation and training. Sahayaks are planned as salaried team members on day and night shifts, with a SAHARA coordinator as your contact.</p></div></details>
+      <details><summary>What if no Sahayak is free when I need one? <i></i></summary><div class="ans"><p>Sahayaks work 10-hour shifts, six days a week, so SAHARA is not a 24/7 service. If no one is free, your coordinator offers the next available slot.</p></div></details>
+      <details><summary>Are monthly plans unlimited? <i></i></summary><div class="ans"><p>No. Each plan includes a set number of services a month, and unused services do not roll over. Purchases, transport and parking are extra.</p></div></details>
+      <details><summary>Can I use SAHARA if I live outside India? <i></i></summary><div class="ans"><p>Yes. Updates reach you on WhatsApp, so it works the same from Dubai or London.</p></div></details>
+      <details><summary>Which areas do you cover? <i></i></summary><div class="ans"><p>Kanpur first. We plan to grow across Kanpur, then evaluate Lucknow once the service is proven.</p></div></details>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer data-zone="night">
+  <div class="wrap">
+    <p class="big">SAHARA<span>.</span></p>
+    <div class="cols">
+      <div><b>Trusted local support for your parents when you can't be there.</b><p>A concept-stage venture preparing a Kanpur pilot. Prices are proposed and not yet tested.</p></div>
+      <div><b>Talk to us</b><p>WhatsApp: +91 98XXX XXXXX<br>Email: hello@sahara-care.example</p></div>
+      <div><b>The team</b><p>Aman Sachan, Harsh Kaushik, Ridhima Thakur, Swikriti Singh</p></div>
+    </div>
+    <p class="legal">SAHARA provides non-clinical assistance only. No diagnosis, prescription, nursing or guaranteed emergency response. In an emergency, call 112.</p>
+  </div>
+</footer>
+
+<script>
+(function(){
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const root = document.documentElement;
+  root.classList.add('morph');
+
+  /* Headline: split into words that rise in sequence */
+  const h = document.getElementById('headline');
+  let i = 0;
+  function splitNode(node){
+    [...node.childNodes].forEach(n=>{
+      if(n.nodeType===3){
+        const frag=document.createDocumentFragment();
+        n.textContent.split(/(\s+)/).forEach(part=>{
+          if(!part) return;
+          if(/^\s+$/.test(part)){frag.appendChild(document.createTextNode(part));return;}
+          const w=document.createElement('span');w.className='w';
+          const s=document.createElement('span');s.textContent=part;s.style.animationDelay=(0.08*i++)+'s';
+          w.appendChild(s);frag.appendChild(w);
+        });
+        n.replaceWith(frag);
+      } else if(n.nodeType===1 && n.tagName==='EM'){ splitNode(n); }
+    });
+  }
+  splitNode(h);
+
+  /* Tone switching: whichever zone crosses the middle of the screen sets the body tone */
+  const zones=[...document.querySelectorAll('[data-zone]')];
+  const setTone=()=>{
+    const mid=innerHeight*0.5;
+    for(const z of zones){const r=z.getBoundingClientRect(); if(r.top<=mid && r.bottom>mid){ if(document.body.dataset.tone!==z.dataset.zone) document.body.dataset.tone=z.dataset.zone; break;}}
+  };
+
+  /* Nav shadow, thread drawing, step lighting */
+  const nav=document.getElementById('nav');
+  const tp=document.getElementById('threadPath');
+  const steps=[...document.querySelectorAll('.step')];
+  const tlen=tp.getTotalLength(); tp.style.strokeDasharray=tlen; tp.style.strokeDashoffset=tlen;
+  const stepsBox=document.getElementById('steps');
+  let ticking=false;
+  function onScroll(){
+    if(ticking) return; ticking=true;
+    requestAnimationFrame(()=>{
+      setTone();
+      nav.classList.toggle('scrolled', scrollY>20);
+      const r=stepsBox.getBoundingClientRect();
+      const p=Math.min(1,Math.max(0,(innerHeight*0.85 - r.top)/(r.height+innerHeight*0.3)));
+      tp.style.strokeDashoffset = reduce?0:tlen*(1-p);
+      steps.forEach((s,k)=>s.classList.toggle('lit', p > (k+0.4)/4.2 || reduce));
+      ticking=false;
+    });
+  }
+  addEventListener('scroll',onScroll,{passive:true}); addEventListener('resize',onScroll); onScroll();
+
+  /* Reveal on scroll: only pre-hide what starts below the fold */
+  const revealTargets=document.querySelectorAll('.sec h2, .sec .lede, .stat, .insight, .macro>div, .step, .rate>div, .plan, .calc, .trust .grid>div, .nots, .parents .hindi, .parents .row, .facts>div, form.join, details, footer .big');
+  const io=('IntersectionObserver' in window && !reduce) ? new IntersectionObserver(es=>es.forEach(e=>{ if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target);} }),{rootMargin:'0px 0px -8% 0px'}) : null;
+  revealTargets.forEach((el,k)=>{
+    el.classList.add('rv');
+    if(io && el.getBoundingClientRect().top > innerHeight){ el.classList.add('pre'); el.style.transitionDelay=((k%4)*0.08)+'s'; io.observe(el);} else el.classList.add('in');
+  });
+  document.querySelectorAll('.rv.pre').forEach(el=>el.addEventListener('transitionend',()=>{el.style.transitionDelay='';el.classList.remove('pre')},{once:true}));
+
+  /* Count-up stats */
+  const fmt=(v,dec)=>v.toLocaleString('en-IN',{minimumFractionDigits:dec,maximumFractionDigits:dec});
+  function countUp(el){
+    const target=parseFloat(el.dataset.count), dec=(el.dataset.count.split('.')[1]||'').length;
+    const sup='<sup>%</sup>'; if(reduce){el.innerHTML=fmt(target,dec)+sup;return;}
+    const t0=performance.now(), d=1600;
+    (function f(t){const k=Math.min(1,(t-t0)/d), e=1-Math.pow(1-k,4); el.innerHTML=fmt(target*e,dec)+sup; if(k<1) requestAnimationFrame(f);})(t0);
+  }
+  const cio=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){countUp(e.target);cio.unobserve(e.target);}}),{threshold:.6});
+  document.querySelectorAll('[data-count]').forEach(el=>cio.observe(el));
+
+  /* Hero distance card */
+  const arc=document.getElementById('arc'), trav=document.getElementById('traveller'), kmEl=document.getElementById('km'), youLbl=document.getElementById('youLbl');
+  let curKm=1526, arcLen=arc.getTotalLength(), t0=performance.now();
+  function setArc(km){ const hgt=160-Math.min(150, 40+km/22); arc.setAttribute('d',`M30 160 Q200 ${hgt} 370 160`); arcLen=arc.getTotalLength(); }
+  function animKm(to){ const from=curKm, s=performance.now(), d=reduce?1:900; (function f(t){const k=Math.min(1,(t-s)/d), e=1-Math.pow(1-k,3); kmEl.textContent=Math.round(from+(to-from)*e).toLocaleString('en-IN'); if(k<1) requestAnimationFrame(f); else curKm=to;})(s); }
+  (function loop(t){ const k=((t-t0)/2600)%1, e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2; const p=arc.getPointAtLength(arcLen*e); trav.setAttribute('cx',p.x); trav.setAttribute('cy',p.y); if(!reduce) requestAnimationFrame(loop); })(t0);
+  setArc(1526);
+  document.querySelectorAll('#cities .chip').forEach(c=>c.addEventListener('click',()=>{
+    document.querySelectorAll('#cities .chip').forEach(x=>x.setAttribute('aria-pressed','false'));
+    c.setAttribute('aria-pressed','true'); const km=+c.dataset.km; setArc(km); animKm(km); youLbl.textContent='You, '+c.dataset.city;
+  }));
+
+  /* FAQ smooth open/close */
+  document.querySelectorAll('.faq details').forEach(d=>{
+    const s=d.querySelector('summary'), a=d.querySelector('.ans');
+    s.addEventListener('click',e=>{
+      e.preventDefault(); if(reduce){d.open=!d.open;return;}
+      if(d.open){ a.style.height=a.scrollHeight+'px'; requestAnimationFrame(()=>{a.style.height='0px'}); a.addEventListener('transitionend',()=>{d.open=false;a.style.height='';},{once:true}); }
+      else { d.open=true; const hh=a.scrollHeight; a.style.height='0px'; requestAnimationFrame(()=>{a.style.height=hh+'px'}); a.addEventListener('transitionend',()=>{a.style.height='';},{once:true}); }
+    });
+  });
+
+  /* Price calculator */
+  const PR={c:349,h:749,t:599,e:399};
+  const PLANS=[['Per service',0,[0,0,0,0]],['Essential',999,[2,0,0,1]],['Plus',1999,[4,1,0,1]],['Complete',3999,[4,2,2,2]],['Premium',6999,[8,3,3,3]],['Family Care',9999,[12,4,4,4]]];
+  const rupee=v=>'₹'+Math.round(v).toLocaleString('en-IN');
+  const bars=document.getElementById('bars'), verdict=document.getElementById('verdict');
+  PLANS.forEach((pl,k)=>{const r=document.createElement('div');r.className='brow';r.id='pl'+k;r.innerHTML=`<span>${pl[0]}</span><span class="tr"><i></i></span><span class="v"></span>`;bars.appendChild(r);});
+  const ids=['cC','cH','cT','cE'], outs=['oC','oH','oT','oE'];
+  function calc(){
+    const q=ids.map(id=>+document.getElementById(id).value);
+    q.forEach((v,k)=>document.getElementById(outs[k]).textContent=v);
+    const unit=[PR.c,PR.h,PR.t,PR.e];
+    const costs=PLANS.map(([n,price,inc])=>price+q.reduce((a,v,k)=>a+Math.max(0,v-inc[k])*unit[k],0));
+    const max=Math.max(...costs,1); let best=0; costs.forEach((c,k)=>{if(c<costs[best]) best=k;});
+    costs.forEach((c,k)=>{const r=document.getElementById('pl'+k); r.querySelector('i').style.width=(c/max*100)+'%'; r.querySelector('.v').textContent=rupee(c); r.classList.toggle('best',k===best);});
+    verdict.textContent = best===0 ? 'Paying per service works best for a month like this.' : `${PLANS[best][0]} costs ${rupee(costs[best])} a month, ${rupee(costs[0]-costs[best])} less than paying per service.`;
+  }
+  ids.forEach(id=>document.getElementById(id).addEventListener('input',calc)); calc();
+
+  /* Pilot form */
+  const form=document.getElementById('joinForm'), err=document.getElementById('fErr');
+  form.addEventListener('submit',e=>{
+    e.preventDefault();
+    const name=document.getElementById('fName').value.trim(), ph=document.getElementById('fPhone').value.replace(/[^\d]/g,'');
+    if(!name){err.textContent='Please add your name.';document.getElementById('fName').focus();return;}
+    if(ph.length<10){err.textContent='Please add a WhatsApp number with at least 10 digits.';document.getElementById('fPhone').focus();return;}
+    err.textContent='';
+    document.getElementById('doneH').textContent=`Thank you, ${name.split(' ')[0]}.`;
+    document.getElementById('doneP').textContent=`You're on the list for ${document.getElementById('fArea').value}. We'll message you on WhatsApp when the Kanpur pilot opens.`;
+    document.getElementById('done').classList.add('show');
+  });
+
+  /* ===== DEMO ===== */
+  const views=[...document.querySelectorAll('.view')], tabs=[...document.querySelectorAll('.tab')];
+  const tag=document.getElementById('phoneTag'), toast=document.getElementById('toast');
+  const tags=['New request','Matching','Visit in progress','Visit done'];
+  let cur=0, timers=[];
+  const clear=()=>{timers.forEach(clearTimeout);timers=[]};
+  const later=(fn,ms)=>timers.push(setTimeout(fn,reduce?Math.min(ms,50):ms));
+  let toastT;function showToast(t){toast.textContent=t;toast.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>toast.classList.remove('show'),2600);}
+
+  // dates
+  const dfmt=d=>d.toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short'});
+  const base=new Date(); const days=[1,2,3].map(n=>{const d=new Date(base);d.setDate(d.getDate()+n);return d;});
+  const dayList=document.getElementById('dayList');
+  days.forEach((d,k)=>{const b=document.createElement('button');b.textContent=k===0?'Tomorrow':dfmt(d).replace(',','');if(k===0)b.className='sel';b.dataset.k=k;dayList.appendChild(b);});
+  let chosenDay=0;
+  function bindMini(box,cb){box.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;box.querySelectorAll('button').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');cb&&cb(b);});}
+  bindMini(dayList,b=>chosenDay=+b.dataset.k); bindMini(document.getElementById('timeList'));
+
+  let svcName='Hospital accompaniment', svcP=749;
+  document.getElementById('svcList').addEventListener('click',e=>{const b=e.target.closest('.svc');if(!b)return;document.querySelectorAll('.svc').forEach(x=>x.classList.remove('sel'));b.classList.add('sel');svcName=b.dataset.n;svcP=+b.dataset.p;document.getElementById('sendReq').textContent='Send request, ₹'+svcP.toLocaleString('en-IN');});
+
+  function go(n){
+    clear(); cur=n;
+    views.forEach((v,k)=>{v.classList.toggle('off',k>n);v.classList.toggle('gone',k<n);}); views[n].scrollTop=0;
+    tabs.forEach((t,k)=>t.setAttribute('aria-selected',k===n?'true':'false'));
+    tag.textContent=tags[n];
+    document.getElementById('dNext').textContent = n===3 ? 'Start again' : 'Next step';
+    if(n===1) runMatch(); if(n===2) runAssist(); if(n===3) runUpdate();
+  }
+  function runMatch(){
+    const s=document.getElementById('sahayak'), hit=document.getElementById('hitPin'), ft=document.getElementById('findTxt'), rd=document.getElementById('radar');
+    s.classList.remove('show'); hit.classList.remove('hit'); ft.textContent='Finding a Sahayak near Swaroop Nagar...'; rd.querySelectorAll('i').forEach(x=>x.style.display='');
+    later(()=>{hit.classList.add('hit'); ft.textContent='Matched with the Sahayak Papa knows';},1700);
+    later(()=>{s.classList.add('show'); rd.querySelectorAll('i').forEach(x=>x.style.display='none');},2300);
+  }
+  function runAssist(){
+    const li=[...document.querySelectorAll('#timeline li')], prog=document.getElementById('prog'), btn=document.getElementById('seeSum');
+    document.getElementById('visitDate').textContent=dfmt(days[chosenDay]);
+    li.forEach(x=>x.className=''); prog.style.width='0%'; btn.style.opacity='.35'; btn.style.pointerEvents='none';
+    li.forEach((x,k)=>later(()=>{ if(k>0) li[k-1].className='done'; x.className='now'; prog.style.width=(k/li.length*100)+'%'; const vw=x.closest('.view'); vw.scrollTo({top:Math.max(0,x.offsetTop-210),behavior:reduce?'auto':'smooth'}); },400+k*1500));
+    later(()=>{li[li.length-1].className='done';prog.style.width='100%';btn.style.opacity='1';btn.style.pointerEvents='auto';const vw=btn.closest('.view');vw.scrollTo({top:vw.scrollHeight,behavior:reduce?'auto':'smooth'});},400+li.length*1500);
+  }
+  function runUpdate(){
+    document.getElementById('sumSvc').textContent=svcName; document.getElementById('sumP').textContent='₹'+svcP.toLocaleString('en-IN');
+    const isMed = svcName==='Hospital accompaniment';
+    document.getElementById('sumT').textContent='₹'+(svcP+(isMed?640:0)).toLocaleString('en-IN');
+    ['b1','b2'].forEach(id=>document.getElementById(id).classList.remove('show'));
+    later(()=>document.getElementById('b1').classList.add('show'),300);
+    later(()=>document.getElementById('b2').classList.add('show'),1500);
+    stars.querySelectorAll('button').forEach(b=>b.classList.remove('on'));
+  }
+  const stars=document.getElementById('stars');
+  for(let k=1;k<=5;k++){const b=document.createElement('button');b.textContent='★';b.setAttribute('aria-label',k+' stars');b.addEventListener('click',()=>{stars.querySelectorAll('button').forEach((x,j)=>x.classList.toggle('on',j<k));showToast(k>=4?'Thanks. Sunil will see your rating.':'Thanks. Our Kanpur lead will call you today.');});stars.appendChild(b);}
+
+  document.getElementById('sendReq').addEventListener('click',()=>{showToast('Request sent. Matching now.');go(1);});
+  document.getElementById('confirmS').addEventListener('click',()=>go(2));
+  document.getElementById('seeSum').addEventListener('click',()=>go(3));
+  document.getElementById('bookNext').addEventListener('click',()=>{const d=new Date(days[chosenDay]);d.setMonth(d.getMonth()+3);showToast('Review booked for '+dfmt(d)+'. Sunil will call Papa the evening before.');});
+  tabs.forEach(t=>t.addEventListener('click',()=>go(+t.dataset.go)));
+  document.getElementById('dNext').addEventListener('click',()=>go(cur===3?0:cur+1));
+  document.getElementById('dRestart').addEventListener('click',()=>go(0));
+  addEventListener('keydown',e=>{ const r=document.getElementById('demo').getBoundingClientRect(); if(r.top<innerHeight/2 && r.bottom>innerHeight/2 && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)){ if(e.key==='ArrowRight'){go(Math.min(3,cur+1));} if(e.key==='ArrowLeft'){go(Math.max(0,cur-1));} }});
+})();
+</script>
+</body>
+</html>
